@@ -57,3 +57,18 @@ class Repo:
 
     def read(self, ref: str, path: str) -> bytes:
         return self._git("show", f"{ref}:{path}").stdout
+
+    def log(self, limit: int = 50) -> list[dict]:
+        p = self._git("log", f"-n{limit}", "--format=%H%x1f%cI%x1f%s", check=False)
+        if p.returncode != 0:
+            return []
+        rows = []
+        for line in p.stdout.decode().splitlines():
+            sha, when, subject = line.split("\x1f", 2)
+            rows.append({"sha": sha, "time": when, "subject": subject})
+        return rows
+
+    def show(self, sha: str, max_bytes: int = 200_000) -> str:
+        out = self._git("show", "--no-renames", "--format=%H%n%cI%n%s%n", "--stat", "--patch", sha).stdout
+        text = out[:max_bytes].decode(errors="replace")
+        return text + ("\n... truncated ...\n" if len(out) > max_bytes else "")

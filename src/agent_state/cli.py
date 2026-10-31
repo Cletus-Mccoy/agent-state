@@ -68,6 +68,26 @@ def cmd_restore(args, cfg) -> int:
     return 0
 
 
+def cmd_serve(args, cfg) -> int:
+    import signal
+    import threading
+
+    from .service import Service
+    from .web import serve
+
+    svc = Service(cfg)
+    svc.start()
+    srv = serve(svc, args.host, args.port)
+    signal.signal(signal.SIGTERM, lambda *_: threading.Thread(target=srv.shutdown).start())
+    print(f"agent-state listening on {args.host}:{args.port}", flush=True)
+    try:
+        srv.serve_forever()
+    except KeyboardInterrupt:
+        pass
+    svc.stop.set()
+    return 0
+
+
 def main(argv: list[str] | None = None) -> int:
     p = argparse.ArgumentParser(prog="agent-state", description=__doc__)
     p.add_argument("--version", action="version", version=__version__)
@@ -90,6 +110,11 @@ def main(argv: list[str] | None = None) -> int:
     r.add_argument("--ref", help="commit or branch (default: the agent's branch)")
     r.add_argument("--force", action="store_true", help="overwrite existing files")
     r.set_defaults(fn=cmd_restore)
+
+    v = sub.add_parser("serve", help="run the scheduler, web UI and API")
+    v.add_argument("--host", default="0.0.0.0")
+    v.add_argument("--port", type=int, default=8080)
+    v.set_defaults(fn=cmd_serve)
 
     args = p.parse_args(argv)
     try:

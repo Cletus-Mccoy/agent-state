@@ -29,11 +29,27 @@ class Agent:
 
 
 @dataclass
+class Schedule:
+    daily_at: str | None = None  # "HH:MM" in the process time zone
+    every_minutes: int | None = None
+
+
+@dataclass
+class Notify:
+    gotify_url: str | None = None
+    gotify_token_file: Path | None = None
+    on: tuple[str, ...] = ("error", "blocked", "review")
+
+
+@dataclass
 class Config:
     store: Path
     git_name: str
     git_email: str
     agents: dict[str, Agent]
+    schedule: Schedule = field(default_factory=Schedule)
+    notify: Notify = field(default_factory=Notify)
+    ui_password_file: Path | None = None
 
 
 def load(path: str | Path) -> Config:
@@ -60,9 +76,24 @@ def load(path: str | Path) -> Config:
             review=list(spec.get("review", [])),
         )
     git = raw.get("git") or {}
+    sch = raw.get("schedule") or {}
+    if sch.get("daily_at") and not re.fullmatch(r"([01]\d|2[0-3]):[0-5]\d", str(sch["daily_at"])):
+        raise ConfigError("schedule.daily_at must be HH:MM")
+    nt = raw.get("notify") or {}
+    ui = raw.get("ui") or {}
     return Config(
         store=Path(raw["store"]),
         git_name=git.get("name", "agent-state"),
         git_email=git.get("email", "agent-state@localhost"),
         agents=agents,
+        schedule=Schedule(
+            str(sch["daily_at"]) if sch.get("daily_at") else None,
+            int(sch["every_minutes"]) if sch.get("every_minutes") else None,
+        ),
+        notify=Notify(
+            nt.get("gotify_url"),
+            Path(nt["gotify_token_file"]) if nt.get("gotify_token_file") else None,
+            tuple(nt.get("on", ("error", "blocked", "review"))),
+        ),
+        ui_password_file=Path(ui["password_file"]) if ui.get("password_file") else None,
     )

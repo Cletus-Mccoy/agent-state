@@ -15,7 +15,24 @@ agent-state status
 agent-state restore hermes /srv/hermes/data      # refuses to overwrite without --force
 ```
 
-Run `harvest` from a timer or cron on the host that holds the files.
+Run `harvest` from a timer or cron on the host that holds the files, or run it as a service:
+
+```bash
+agent-state -c agent-state.yml serve --port 8080
+```
+
+`serve` runs the schedule (`schedule.daily_at` or `every_minutes`), harvests once at startup for agents that have no commits yet, and serves:
+
+| Path | What |
+|---|---|
+| `/` | dashboard: agents, last run, withheld and review counts, "Harvest now" |
+| `/agent/<name>` | last run detail, commit history, tracked files |
+| `/agent/<name>/commit/<sha>` | the diff of one harvest |
+| `/api/status`, `/api/runs` | JSON |
+| `/metrics` | Prometheus gauges |
+| `/healthz` | liveness, no auth |
+
+Everything except `/healthz` uses HTTP basic auth when `ui.password_file` is set. `POST` needs the `X-Requested-With: agent-state` header. The UI shows agent memory and persona text, so keep it on a private network. Gotify alerts go out on errors, withheld files and `needs_review` changes.
 
 ## What a harvest does
 
@@ -34,11 +51,9 @@ See [examples/agent-state.yml](examples/agent-state.yml). Patterns support `*` (
 
 ## Status and roadmap
 
-MVP: CLI with harvest, status and restore; 15 unit tests; stdlib plus PyYAML.
+MVP: CLI with harvest, status and restore, plus a service with schedule, web UI, metrics and Gotify alerts; 24 unit tests; stdlib plus PyYAML. The UI is read-only apart from "Harvest now"; restore is CLI only.
 
 Not built yet:
-- A long-running service with an HTTP API and metrics, so deploy tools and workflows can trigger a harvest and read results.
-- Notifications on `needs_review` and on withheld files.
 - Promotion flow: a reviewed `main` branch that restore prefers over `live`.
 - Per-agent adapters shipped as manifests next to each deploy role.
 - Optional gitleaks as a second scanner.
