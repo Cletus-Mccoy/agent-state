@@ -1,0 +1,17 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "agent-state"
+version = "0.1.0"
+description = "Version the files autonomous AI agents rewrite on disk (souls, memory, skills) in git, with a secret scan and restore."
+readme = "README.md"
+requires-python = ">=3.10"
+dependencies = ["PyYAML>=6"]
+
+[project.scripts]
+agent-state = "agent_state.cli:main"
+
+[tool.setuptools.packages.find]
+where = ["src"]
