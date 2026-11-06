@@ -1,0 +1,31 @@
+name: ci
+
+# Same shape as the homelab repos: the Forgejo runner on the homelab, jobs reach the forge
+# through FORGE_URL (they cannot resolve git.kadanskonsult.be). Runs the unit tests.
+# No deploy credentials belong in this file: the runner executes PR code.
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+jobs:
+  ci:
+    runs-on: python312
+    steps:
+      - name: Checkout from the forge
+        run: |
+          set -euo pipefail
+          git clone -q "http://x-access-token:${{ github.token }}@${FORGE_URL#http://}/${{ github.repository }}.git" /work
+          cd /work
+          git fetch -q origin "${{ github.ref }}"
+          git checkout -q FETCH_HEAD
+
+      - name: Tools
+        run: |
+          set -euo pipefail
+          python3 -m venv "$HOME/.venv/agent-state"
+          "$HOME/.venv/agent-state/bin/pip" install -q pyyaml
+
+      - name: Unit tests
+        run: cd /work && PYTHONPATH=src "$HOME/.venv/agent-state/bin/python" -m unittest discover -s tests

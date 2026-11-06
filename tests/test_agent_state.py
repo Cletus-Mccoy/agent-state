@@ -34,6 +34,34 @@ class ScanTests(unittest.TestCase):
         self.assertEqual([(h.rule, h.line) for h in hits], [("secret-assignment", 2), ("private-key", 3)])
         self.assertFalse(hasattr(hits[0], "value"))
 
+    def test_key_must_end_in_the_secret_word(self):
+        self.assertEqual(scan_text("tokenizer = abcdefghijklmnop12345678"), [])
+        self.assertEqual(scan_text("max_tokens_per_request: 1234567890123456789"), [])
+
+    def test_placeholder_values_are_not_secrets(self):
+        for line in (
+            "NOTION_API_KEY=your-notion-key-here",
+            "export WANDB_API_KEY=your_api_key_value_0000",
+            "api_key: placeholderplaceholder",
+            "OPENAI_API_KEY=sk-xxxxxxxxxxxxxxxxxxxxxxxxxxxx",
+            "WEBHOOK_SECRET=changeme-changeme-changeme",
+            "Authorization: Bearer example-token-example-token",
+        ):
+            self.assertEqual(scan_text(line), [], line)
+
+    def test_key_name_never_excuses_a_real_value(self):
+        for key in ("MY_API_KEY", "EXAMPLE_TOKEN", "your_secret"):
+            hits = scan_text(f"{key} = 'q8Zt3LmP0vXa9RbN2cYw'")
+            self.assertEqual([h.rule for h in hits], ["secret-assignment"], key)
+
+    def test_real_secret_beside_a_placeholder_is_still_caught(self):
+        hits = scan_text("api_key=your-key-here-please-0000 then token=q8Zt3LmP0vXa9RbN2cYw")
+        self.assertEqual([h.rule for h in hits], ["secret-assignment"])
+
+    def test_provider_formats_ignore_the_placeholder_filter(self):
+        hits = scan_text("ghp_" + "A1b2C3d4E5" * 4)
+        self.assertEqual([h.rule for h in hits], ["github-token"])
+
     def test_clean_prose(self):
         self.assertEqual(scan_text("I prefer short answers.\nThe token budget is fine."), [])
 
