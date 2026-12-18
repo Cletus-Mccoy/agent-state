@@ -57,10 +57,19 @@ def ago(iso: str | None) -> str:
     return "just now"
 
 
+FAVICON = """<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'>
+<rect width='64' height='64' rx='12' fill='#1a1f26'/>
+<g fill='#4ade80'><circle cx='32' cy='14' r='7'/><circle cx='14' cy='48' r='7'/><circle cx='50' cy='48' r='7'/></g>
+<g stroke='#4ade80' stroke-width='3' stroke-linecap='round'>
+<line x1='32' y1='14' x2='14' y2='48'/><line x1='32' y1='14' x2='50' y2='48'/><line x1='14' y1='48' x2='50' y2='48'/>
+</g>
+</svg>"""
+
+
 def page(title: str, body: str) -> bytes:
     return (
         f"<!doctype html><html lang=en><head><meta charset=utf-8><meta name=viewport content='width=device-width,initial-scale=1'>"
-        f"<title>{e(title)}</title><style>{CSS}</style></head><body><main>{body}</main><script>{JS}</script></body></html>"
+        f"<title>{e(title)}</title><link rel=icon type=image/svg+xml href=/favicon.svg><style>{CSS}</style></head><body><main>{body}</main><script>{JS}</script></body></html>"
     ).encode()
 
 
@@ -179,7 +188,8 @@ def make_handler(svc: Service):
             self.send_header("Content-Length", str(len(body)))
             self.send_header("Cache-Control", "no-store")
             self.send_header("X-Content-Type-Options", "nosniff")
-            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'")
+            # img-src 'self' is for the favicon only; nothing else on a page loads an image.
+            self.send_header("Content-Security-Policy", "default-src 'none'; style-src 'unsafe-inline'; script-src 'unsafe-inline'; connect-src 'self'; img-src 'self'")
             for k, v in (extra or {}).items():
                 self.send_header(k, v)
             self.end_headers()
@@ -210,6 +220,8 @@ def make_handler(svc: Service):
             path = self.path.split("?", 1)[0]
             if path == "/healthz":
                 return self._json({"ok": True})
+            if path in ("/favicon.svg", "/favicon.ico"):
+                return self._send(200, FAVICON.encode(), "image/svg+xml")
             if not self._guard():
                 return
             try:
